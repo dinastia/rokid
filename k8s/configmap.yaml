@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rokid-config
+  namespace: rokid
+data:
+  APP_NAME: "Rokid Brasil"
+  APP_ENV: "production"
+  APP_DEBUG: "false"
+  APP_URL: "https://rokid.com.br"
+
+  LOG_CHANNEL: "stderr"
+  LOG_LEVEL: "error"
+
+  DB_CONNECTION: "pgsql"
+  DB_PORT: "5432"
+  DB_DATABASE: "rokid"
+
+  CACHE_DRIVER: "file"
+  SESSION_DRIVER: "cookie"
+  SESSION_LIFETIME: "120"
+  QUEUE_CONNECTION: "sync"
+  FILESYSTEM_DRIVER: "local"
+  BROADCAST_DRIVER: "log"

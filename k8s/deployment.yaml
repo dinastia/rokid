@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rokid
+  namespace: rokid
+  labels:
+    app: rokid
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: rokid
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0        # zero-downtime deploy
+  template:
+    metadata:
+      labels:
+        app: rokid
+      annotations:
+        # Força restart quando configmap muda
+        configmap-checksum: "{{ checksum 'k8s/configmap.yaml' }}"
+    spec:
+      terminationGracePeriodSeconds: 30
+
+      # Roda migrations antes de iniciar os pods da aplicação
+      initContainers:
+        - name: migrate
+          image: AWS_ACCOUNT_ID.dkr.ecr.AWS_REGION.amazonaws.com/rokid:latest
+          command: ["php", "artisan", "migrate", "--force", "--no-interaction"]
+          envFrom:
+            - configMapRef:
+                name: rokid-config
+            - secretRef:
+                name: rokid-secret
+
+      containers:
+        - name: rokid
+          image: AWS_ACCOUNT_ID.dkr.ecr.AWS_REGION.amazonaws.com/rokid:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+
+          envFrom:
+            - configMapRef:
+                name: rokid-config
+            - secretRef:
+                name: rokid-secret
+
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "200m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 3
+
+          lifecycle:
+            preStop:
+              exec:
+                # Espera requests em andamento antes de fechar
+                command: ["/bin/sh", "-c", "sleep 5"]
